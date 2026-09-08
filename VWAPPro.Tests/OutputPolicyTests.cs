@@ -5,6 +5,34 @@ namespace VWAPPro.Tests
 {
     public class OutputPolicyTests
     {
+        [Theory]
+        [InlineData(-2)]
+        [InlineData(0)]
+        [InlineData(2)]
+        public void OffsetMappingPreservesValuesAcrossGrowingHistory(int offset)
+        {
+            for (int barsCount = 1; barsCount <= 6; barsCount++)
+            {
+                double[] outputs = new double[barsCount];
+                System.Array.Fill(outputs, double.NaN);
+                for (int index = 0; index < barsCount; index++)
+                {
+                    VwapOutputMapping mapping = VwapOutputPolicy.ResolveMapping(index, offset, barsCount);
+                    if (mapping.IsValid)
+                        outputs[mapping.OutputIndex] = 100.0 + mapping.ValueIndex;
+                }
+
+                for (int outputIndex = 0; outputIndex < barsCount; outputIndex++)
+                {
+                    int sourceIndex = outputIndex - offset;
+                    if (sourceIndex >= 0 && sourceIndex < barsCount)
+                        Assert.Equal(100.0 + sourceIndex, outputs[outputIndex]);
+                    else
+                        Assert.True(double.IsNaN(outputs[outputIndex]));
+                }
+            }
+        }
+
         [Fact]
         public void PositiveOffsetReadsAnEarlierValueAtTheCurrentBar()
         {
@@ -34,13 +62,6 @@ namespace VWAPPro.Tests
             VwapOutputMapping mapping = VwapOutputPolicy.ResolveMapping(calculatedIndex, offset, 10);
 
             Assert.False(mapping.IsValid);
-        }
-
-        [Fact]
-        public void VisibilityPolicyReturnsNaNForHiddenBands()
-        {
-            Assert.True(double.IsNaN(VwapOutputPolicy.ValueOrNaN(false, 123.45)));
-            Assert.Equal(123.45, VwapOutputPolicy.ValueOrNaN(true, 123.45));
         }
 
         [Theory]

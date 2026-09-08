@@ -24,6 +24,12 @@ indicator in the user's cTrader sources directory.
 - The anchor time zone and reset hour are configurable. UTC midnight is the
   default. An evening reset labels the new session by its ending date, so a New
   York 17:00 reset starts Monday's trading day on Sunday evening.
+- Resets use chart bar opening times. A bar spanning the configured reset is
+  not split; the new anchor starts on the first bar opening at or after that
+  boundary. Use a chart timeframe aligned with the reset for precise boundaries.
+- Accumulation starts at the first loaded bar, even when it is partway through
+  an anchor. Weekly, monthly, and longer VWAPs require history back to the
+  anchor's start for complete values; loading more history can change them.
 - Positive plot offsets are preserved across available cTrader bars, but native
   indicator outputs cannot project values beyond the current final chart bar.
 - Compilation and unit tests do not replace visual comparison against the Pine

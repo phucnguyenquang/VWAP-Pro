@@ -98,6 +98,15 @@ namespace cAlgo.Indicators
             if (index == Bars.Count - 1 && totalLoadedVolume == 0.0)
                 throw new InvalidOperationException("No tick volume is provided by the cTrader data feed.");
 
+            VwapOutputMapping mapping = VwapOutputPolicy.ResolveMapping(index, Offset, Bars.Count);
+            bool isDailyOrAbove = TimeFrame >= TimeFrame.Daily;
+            if (VwapOutputPolicy.ShouldSuppress(HideOnDailyOrAbove, isDailyOrAbove))
+            {
+                if (mapping.IsValid)
+                    ClearOutputs(mapping.OutputIndex);
+                return;
+            }
+
             bool startsNewAnchor = IsNewAnchor(index);
             VwapState previous = startsNewAnchor || index == 0
                 ? default
@@ -105,18 +114,11 @@ namespace cAlgo.Indicators
             VwapState current = VwapMath.Advance(previous, _source[index], volume, startsNewAnchor);
             StoreState(index, current);
 
-            VwapOutputMapping mapping = VwapOutputPolicy.ResolveMapping(index, Offset, Bars.Count);
             if (!mapping.IsValid)
                 return;
 
-            bool isDailyOrAbove = TimeFrame >= TimeFrame.Daily;
-            if (VwapOutputPolicy.ShouldSuppress(HideOnDailyOrAbove, isDailyOrAbove))
-            {
-                ClearOutputs(mapping.OutputIndex);
-                return;
-            }
-
-            RenderOutputs(mapping.OutputIndex, ReadState(mapping.ValueIndex));
+            RenderOutputs(mapping.OutputIndex,
+                mapping.ValueIndex == index ? current : ReadState(mapping.ValueIndex));
         }
 
         private bool IsNewAnchor(int index)
@@ -175,9 +177,16 @@ namespace cAlgo.Indicators
             IndicatorDataSeries lowerOutput,
             VwapState state)
         {
+            if (!isVisible)
+            {
+                upperOutput[outputIndex] = double.NaN;
+                lowerOutput[outputIndex] = double.NaN;
+                return;
+            }
+
             VwapBands bands = VwapMath.CalculateBands(state, BandCalculationMode, multiplier);
-            upperOutput[outputIndex] = VwapOutputPolicy.ValueOrNaN(isVisible, bands.Upper);
-            lowerOutput[outputIndex] = VwapOutputPolicy.ValueOrNaN(isVisible, bands.Lower);
+            upperOutput[outputIndex] = bands.Upper;
+            lowerOutput[outputIndex] = bands.Lower;
         }
 
         private void ClearOutputs(int index)

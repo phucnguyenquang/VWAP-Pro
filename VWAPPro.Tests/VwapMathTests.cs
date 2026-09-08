@@ -28,19 +28,45 @@ namespace VWAPPro.Tests
         }
 
         [Fact]
-        public void AdvanceIsIdempotentWhenRecalculatedFromSamePreviousBar()
+        public void LiveBarUpdatesReplaceCumulativeVolumeBeforeAdvancingToNextBar()
         {
             VwapState previous = VwapMath.Advance(default, 2000.0, 10.0, true);
+            VwapState live = default;
+            double[] prices = { 2001.0, 2003.0, 1999.0 };
+            double[] volumes = { 1.0, 4.0, 7.0 };
 
-            VwapState firstCalculation = VwapMath.Advance(previous, 2001.0, 7.0, false);
-            VwapState repeatedCalculation = VwapMath.Advance(previous, 2001.0, 7.0, false);
+            for (int update = 0; update < prices.Length; update++)
+            {
+                live = VwapMath.Advance(previous, prices[update], volumes[update], false);
+                AssertMatchesBatch(live,
+                    new[] { 2000.0, prices[update] },
+                    new[] { 10.0, volumes[update] });
+            }
 
-            Assert.Equal(firstCalculation.Weight, repeatedCalculation.Weight);
-            Assert.Equal(firstCalculation.Mean, repeatedCalculation.Mean, 12);
-            Assert.Equal(
-                firstCalculation.WeightedSquaredDeviation,
-                repeatedCalculation.WeightedSquaredDeviation,
-                12);
+            VwapState next = VwapMath.Advance(live, 2002.0, 3.0, false);
+            AssertMatchesBatch(next,
+                new[] { 2000.0, 1999.0, 2002.0 },
+                new[] { 10.0, 7.0, 3.0 });
+        }
+
+        private static void AssertMatchesBatch(VwapState actual, double[] prices, double[] volumes)
+        {
+            double weight = 0.0;
+            double weightedPrice = 0.0;
+            for (int index = 0; index < prices.Length; index++)
+            {
+                weight += volumes[index];
+                weightedPrice += prices[index] * volumes[index];
+            }
+
+            double mean = weightedPrice / weight;
+            double squaredDeviation = 0.0;
+            for (int index = 0; index < prices.Length; index++)
+                squaredDeviation += volumes[index] * Math.Pow(prices[index] - mean, 2);
+
+            Assert.Equal(weight, actual.Weight);
+            Assert.Equal(mean, actual.Mean, 10);
+            Assert.Equal(Math.Sqrt(squaredDeviation / weight), actual.StandardDeviation, 10);
         }
 
         [Fact]

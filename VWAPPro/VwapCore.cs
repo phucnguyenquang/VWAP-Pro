@@ -253,10 +253,5 @@ namespace cAlgo.Indicators
         {
             return hideOnDailyOrAbove && isDailyOrAbove;
         }
-
-        public static double ValueOrNaN(bool isVisible, double value)
-        {
-            return isVisible ? value : double.NaN;
-        }
     }
 }
